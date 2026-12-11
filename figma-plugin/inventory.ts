@@ -8,7 +8,7 @@
  */
 
 import { PLUGIN_VERSION } from "./constants";
-import { serialize } from "./serialize";
+import { buildVariableMap, resolveRemoteNames, serialize } from "./serialize";
 
 /* ------------------------------------------------------------------ */
 /* Inventory — every screen in the file                               */
@@ -52,12 +52,17 @@ export function pushInventory(): void {
   figma.ui.postMessage({ type: "inventory", fileName: figma.root.name, pages });
 }
 
-export function pushSelection(): void {
+export async function pushSelection(): Promise<void> {
   const selection = figma.currentPage.selection;
   const node = selection.length > 0 ? selection[0] : null;
+  let varMap: Map<string, string> | undefined;
+  if (node) {
+    varMap = await buildVariableMap();
+    await resolveRemoteNames(node, varMap);
+  }
   figma.ui.postMessage({
     type: "selection",
-    doc: node ? serialize(node) : null,
+    doc: node ? serialize(node, varMap) : null,
     fileName: figma.root.name,
     pageName: figma.currentPage.name,
     nodeName: node ? node.name : null,

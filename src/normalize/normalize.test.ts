@@ -171,3 +171,48 @@ describe("buildPreWalk() — iterative traversal (Phase A5)", () => {
     expect(elById.has("root")).toBe(true);
   });
 });
+
+describe("normalize() — design-token names (remote variables, text styles)", () => {
+  it("surfaces textStyle, strokeVar and fill var", () => {
+    const text: FigmaNode = {
+      id: "2",
+      name: "Label",
+      type: "TEXT",
+      absoluteBoundingBox: { x: 0, y: 0, width: 80, height: 16 },
+      characters: "Hi",
+      style: { fontSize: 12, fontWeight: 400, fontFamily: "Inter", styleName: "body/xs/regular" },
+      fills: [{ type: "SOLID", color: { r: 0, g: 0, b: 0, a: 1 }, var: "text/primary" }],
+    };
+    const root: FigmaNode = {
+      id: "1",
+      name: "Box",
+      type: "FRAME",
+      absoluteBoundingBox: { x: 0, y: 0, width: 100, height: 40 },
+      strokes: [{ type: "SOLID", color: { r: 1, g: 0, b: 0, a: 1 }, var: "border/default" }],
+      children: [text],
+    };
+    const doc = normalize({ document: root, fileName: "f", version: "1" }, 2);
+    const nodes = Object.values(doc.nodes);
+    const box = nodes.find((n) => n.name === "Box");
+    const label = nodes.find((n) => n.name === "Label");
+    expect(box?.strokeVar).toBe("border/default");
+    expect(label?.textStyle).toBe("body/xs/regular");
+    // Fill stacks may ship inline or as a `$fN` ref into tokens.fills.
+    const f = label?.fills;
+    const stack = typeof f === "string" ? doc.tokens?.fills?.[f] : f;
+    expect(stack?.[0]).toMatchObject({ type: "color", var: "text/primary" });
+  });
+
+  it("surfaces textVars when typography is variable-bound", () => {
+    const text: FigmaNode = {
+      id: "2",
+      name: "Label",
+      type: "TEXT",
+      absoluteBoundingBox: { x: 0, y: 0, width: 80, height: 16 },
+      characters: "Hi",
+      style: { fontSize: 16, textVars: { fontSize: "typography/size/md" } },
+    };
+    const doc = normalize({ document: text, fileName: "f", version: "1" }, 2);
+    expect(Object.values(doc.nodes)[0]?.textVars).toEqual({ fontSize: "typography/size/md" });
+  });
+});

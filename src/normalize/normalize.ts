@@ -250,6 +250,8 @@ export function normalize(
     const stroke = interner.internColor(fn.strokes);
     if (stroke) {
       node.stroke = stroke;
+      const strokeVar = fn.strokes?.find((p) => p.visible !== false && p.var)?.var;
+      if (strokeVar) node.strokeVar = strokeVar;
       if (fn.strokeWeight) {
         const w = cleanPx(fn.strokeWeight);
         if (w) node.strokeW = w;
@@ -314,6 +316,8 @@ export function normalize(
       else if (dec === "STRIKETHROUGH") node.textDecoration = "line-through";
       const textCase = pdsTextCase(fn.style?.textCase);
       if (textCase) node.textCase = textCase;
+      if (fn.style?.styleName) node.textStyle = fn.style.styleName;
+      if (fn.style?.textVars) node.textVars = fn.style.textVars;
 
       // v0.10 Phase 3 — mixed inline styles. When the plugin captured runs
       // (a bold word inside a sentence, a coloured link, etc.) emit them
