@@ -72,6 +72,8 @@ export interface PdsNode {
    */
   inheritedFill?: string;
   stroke?: string;
+  /** Design-token (Figma Variable) name bound to the stroke colour, e.g. `border/default`. */
+  strokeVar?: string;
   strokeW?: number;
   /**
    * Where the stroke sits relative to the geometry. CSS `border` is always
@@ -128,6 +130,10 @@ export interface PdsNode {
    * checklist items (strike-through), inline links (underline), etc.
    */
   textDecoration?: "underline" | "line-through";
+  /** Name of the Figma text style applied to a TEXT node, e.g. `body/xs/regular`. */
+  textStyle?: string;
+  /** Typography Variable names by property, when text is variable-bound instead of using a text style. */
+  textVars?: Record<string, string>;
   /**
    * CSS `text-transform` — Figma's `textCase` style property. Maps to
    * `uppercase`/`lowercase`/`capitalize` (button labels, eyebrow text,

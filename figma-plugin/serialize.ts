@@ -111,6 +111,74 @@ export async function buildVariableMap(): Promise<Map<string, string>> {
   return map;
 }
 
+/**
+ * Async pre-pass for `serialize()` (which stays synchronous): walks the same
+ * subtree/depth that will be serialized and resolves, into `varMap`, the names
+ * of remote-library variables bound to fills/strokes and of text styles
+ * applied to TEXT nodes. Ids are in separate namespaces so they share one map.
+ * Failures are swallowed per id; unresolved ids just stay unnamed.
+ */
+export async function resolveRemoteNames(
+  node: SceneNode,
+  varMap: Map<string, string>,
+  remainingDepth?: number,
+): Promise<void> {
+  const varIds = new Set<string>();
+  const styleIds = new Set<string>();
+  const walk = (nd: SceneNode, depth: number | undefined): void => {
+    const n = nd as unknown as Record<string, any>;
+    const bv = n.boundVariables;
+    const addId = (b: unknown): void => {
+      const id = b && (b as { id?: unknown }).id;
+      if (typeof id === "string" && !varMap.has(id)) varIds.add(id);
+    };
+    if (bv && typeof bv === "object") {
+      // fills/strokes are alias arrays; typography etc. are single aliases.
+      for (const v of Object.values(bv)) {
+        if (Array.isArray(v)) v.forEach(addId);
+        else addId(v);
+      }
+    }
+    // Paint-level bindings (`paint.boundVariables.color`) — present even when
+    // the node-level `boundVariables.fills/strokes` is absent.
+    for (const key of ["fills", "strokes"]) {
+      const paints = n[key];
+      if (Array.isArray(paints)) for (const p of paints) addId(p?.boundVariables?.color);
+    }
+    if (nd.type === "TEXT") {
+      const sid = (nd as TextNode).textStyleId;
+      if (typeof sid === "string" && sid && !varMap.has(sid)) styleIds.add(sid);
+    }
+    if ("children" in nd && depth !== 0) {
+      const next = depth === undefined ? undefined : depth - 1;
+      for (const kid of (nd as ChildrenMixin).children) walk(kid, next);
+    }
+  };
+  try {
+    walk(node, remainingDepth);
+  } catch {
+    // Partial collection is fine — resolve whatever was gathered.
+  }
+  await Promise.all([
+    ...[...varIds].map(async (id) => {
+      try {
+        const v = await figma.variables.getVariableByIdAsync(id);
+        if (v) varMap.set(id, v.name);
+      } catch {
+        // Inaccessible remote variable — leave unnamed.
+      }
+    }),
+    ...[...styleIds].map(async (id) => {
+      try {
+        const st = await figma.getStyleByIdAsync(id);
+        if (st) varMap.set(id, st.name);
+      } catch {
+        // Inaccessible style — leave unnamed.
+      }
+    }),
+  ]);
+}
+
 export function invalidateVariableMapCache(): void {
   variableMapCache = null;
 }
@@ -121,6 +189,18 @@ export function varNameFor(binding: unknown, varMap: Map<string, string> | undef
   const id = (binding as { id?: unknown }).id;
   if (typeof id !== "string") return undefined;
   return varMap.get(id);
+}
+
+/** Node-level binding first, then the paint's own `boundVariables.color`. */
+function paintVarName(
+  paint: unknown,
+  nodeBinding: unknown,
+  varMap: Map<string, string> | undefined,
+): string | undefined {
+  return (
+    varNameFor(nodeBinding, varMap) ??
+    varNameFor((paint as { boundVariables?: { color?: unknown } } | null)?.boundVariables?.color, varMap)
+  );
 }
 
 export function serializeReactions(node: SceneNode): unknown[] | undefined {
@@ -211,13 +291,13 @@ export function serialize(
   if (Array.isArray(n.fills)) {
     const boundFills = bv?.fills;
     out.fills = n.fills.map((p, i) =>
-      normalizePaint(p, varNameFor(Array.isArray(boundFills) ? boundFills[i] : undefined, varMap)),
+      normalizePaint(p, paintVarName(p, Array.isArray(boundFills) ? boundFills[i] : undefined, varMap)),
     );
   }
   if (Array.isArray(n.strokes)) {
     const boundStrokes = bv?.strokes;
     out.strokes = n.strokes.map((p, i) =>
-      normalizePaint(p, varNameFor(Array.isArray(boundStrokes) ? boundStrokes[i] : undefined, varMap)),
+      normalizePaint(p, paintVarName(p, Array.isArray(boundStrokes) ? boundStrokes[i] : undefined, varMap)),
     );
   }
   if (typeof n.strokeWeight === "number") out.strokeWeight = n.strokeWeight;
@@ -347,6 +427,18 @@ export function serialize(
     if (t.textCase && t.textCase !== figma.mixed && t.textCase !== "ORIGINAL") {
       style.textCase = t.textCase;
     }
+    if (typeof t.textStyleId === "string" && t.textStyleId) {
+      const styleName = varMap?.get(t.textStyleId);
+      if (styleName) style.styleName = styleName;
+    }
+    // Typography bound to variables (no text style): fontSize/lineHeight/...
+    const textVars: Record<string, string> = {};
+    for (const [k, b] of Object.entries((n.boundVariables ?? {}) as Record<string, unknown>)) {
+      if (k === "fills" || k === "strokes") continue;
+      const name = varNameFor(Array.isArray(b) ? b[0] : b, varMap);
+      if (name) textVars[k] = name;
+    }
+    if (Object.keys(textVars).length > 0) style.textVars = textVars;
     out.style = style;
 
     // v0.10 Phase 3 — capture styled segments so mixed-style text (a bold

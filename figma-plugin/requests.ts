@@ -13,7 +13,7 @@ import { applyDesign } from "./emit";
 import { applyFoundations } from "./foundations";
 import { wireMotion } from "./motion-emit";
 import { collectAssets, collectSpecific } from "./assets";
-import { buildVariableMap, serialize } from "./serialize";
+import { buildVariableMap, resolveRemoteNames, serialize } from "./serialize";
 
 /* ------------------------------------------------------------------ */
 /* Server requests, relayed through the UI iframe                      */
@@ -237,6 +237,8 @@ export async function handleServerRequest(req: any): Promise<void> {
     }
     const scene = node as SceneNode;
     const varMap = await buildVariableMap();
+    const depth = typeof req.depth === "number" ? req.depth : undefined;
+    await resolveRemoteNames(scene, varMap, depth);
     reply({
       t: "node",
       reqId: req.reqId,

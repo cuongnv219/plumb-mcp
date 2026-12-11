@@ -18,6 +18,7 @@ export const KEY_LEGEND: Record<string, string> = {
     "auto-layout config object — OR a $lN ref into tokens.layout when the same layout repeats across siblings (resolve via the table; same dedup pattern as $cN colors)",
   fill: "background — token ref $cN into tokens.color, or 'gradient' / 'image'",
   stroke: "border colour — token ref $cN into tokens.color",
+  strokeVar: "design-token (Figma Variable) name bound to the border colour, e.g. 'border/default'",
   strokeW: "border width in px",
   radius:
     "border-radius — token ref $rN into tokens.radius (value is px or \"full\" for pill/circle), or per-corner [tl,tr,br,bl]",
@@ -29,6 +30,8 @@ export const KEY_LEGEND: Record<string, string> = {
   fills:
     "structured fill stack — solid / linear-gradient / radial-gradient / image with assetId. Emitted whenever the compact `fill` string would be lossy (multi-fill, gradient, image). Render in CSS as comma-separated layers. May arrive as a $fN ref into tokens.fills for repeating gradient/solid stacks (image stacks stay inline).",
   text: "type style — token ref $tN into tokens.text ('weight size/lh family')",
+  textStyle: "name of the Figma text style applied to a TEXT node, e.g. 'body/xs/regular'",
+  textVars: "typography Figma Variable names by property (fontSize, lineHeight, fontWeight...) when text is variable-bound rather than using a text style",
   textDecoration: "'underline' or 'line-through' on TEXT nodes (Figma STRIKETHROUGH/UNDERLINE)",
   chars: "literal text content of a TEXT node",
   opacity: "0..1, omitted when 1",

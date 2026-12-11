@@ -60,6 +60,9 @@ are summarized only briefly.
   `npm audit --omit=dev --audit-level=high` gate in CI.
 - **Coverage reporting with an enforced floor** (`npm run test:coverage`), and
   an enforced 600-code-line cap per file via ESLint `max-lines`.
+- **Remote-library names in the spec**: fill `var`, `strokeVar`, `textStyle`
+  (text style name) and `textVars` (typography variable names) now resolve for
+  remote-library variables and styles on the plugin path.
 
 ### Fixed
 

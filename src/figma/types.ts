@@ -106,6 +106,10 @@ export interface FigmaTypeStyle {
   textCase?: string;
   /** Figma: "NONE" | "UNDERLINE" | "STRIKETHROUGH". */
   textDecoration?: string;
+  /** Applied text style name (e.g. `"body/xs/regular"`); plugin path only. */
+  styleName?: string;
+  /** Typography Variable names by property (fontSize, lineHeight, ...); plugin path only. */
+  textVars?: Record<string, string>;
 }
 
 export interface FigmaNode {
